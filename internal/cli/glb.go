@@ -36,7 +36,7 @@ func newGLBCommand() *cobra.Command {
 		},
 	}
 	command.Flags().StringVarP(&output, "output", "o", "", "output GLB path")
-	command.Flags().BoolVar(&decompress, "decompress", false, "decode Draco-compressed meshes")
+	command.Flags().BoolVarP(&decompress, "decompress", "d", false, "decode Draco-compressed meshes")
 	return command
 }
 
