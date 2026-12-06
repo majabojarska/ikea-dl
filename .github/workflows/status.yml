@@ -12,6 +12,8 @@ jobs:
     name: Format
     runs-on: ubuntu-latest
     steps:
+      - name: Configure SHA-256 Git repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
@@ -24,6 +26,8 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
+      - name: Configure SHA-256 Git repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
@@ -37,6 +41,8 @@ jobs:
     name: Gitleaks
     runs-on: ubuntu-latest
     steps:
+      - name: Configure SHA-256 Git repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -48,6 +54,8 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     steps:
+      - name: Configure SHA-256 Git repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
