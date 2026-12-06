@@ -14,7 +14,7 @@ jobs:
     steps:
       - name: Configure SHA-256 Git repository
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -28,7 +28,7 @@ jobs:
     steps:
       - name: Configure SHA-256 Git repository
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -43,7 +43,7 @@ jobs:
     steps:
       - name: Configure SHA-256 Git repository
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -56,7 +56,7 @@ jobs:
     steps:
       - name: Configure SHA-256 Git repository
         run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
