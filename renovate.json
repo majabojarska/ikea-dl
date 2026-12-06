@@ -3,6 +3,7 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "dependencyDashboard": true,
   "rangeStrategy": "bump",
+  "minimumReleaseAge": "3 days",
   "packageRules": [
     {
       "description": "Pin container images to digests",
