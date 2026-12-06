@@ -35,6 +35,14 @@ preserves the embedded materials and textures:
 go run ./cmd/ikea-dl glb --decompress -o output-uncompressed.glb [URL]
 ```
 
+Use `--approximate-color` when importing into tools that do not support
+embedded textures. It adds sampled flat `baseColorFactor` values while keeping
+the original textures:
+
+```sh
+go run ./cmd/ikea-dl glb --decompress --approximate-color [URL]
+```
+
 The Draco binding requires a CGO toolchain.
 
 ### Shell completion

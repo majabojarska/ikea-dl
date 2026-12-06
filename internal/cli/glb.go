@@ -11,6 +11,7 @@ import (
 func newGLBCommand() *cobra.Command {
 	var output string
 	var decompress bool
+	var approximateColor bool
 	command := &cobra.Command{
 		Use:   "glb IKEA_PRODUCT_URL",
 		Short: "Download an IKEA product GLB",
@@ -31,12 +32,18 @@ func newGLBCommand() *cobra.Command {
 					return err
 				}
 			}
+			if approximateColor {
+				if err := glb.ApproximateColors(output); err != nil {
+					return err
+				}
+			}
 			_, _ = fmt.Fprintln(command.OutOrStdout(), output)
 			return nil
 		},
 	}
 	command.Flags().StringVarP(&output, "output", "o", "", "output GLB path")
 	command.Flags().BoolVarP(&decompress, "decompress", "d", false, "decode Draco-compressed meshes")
+	command.Flags().BoolVar(&approximateColor, "approximate-color", false, "add flat material colors sampled from textures")
 	return command
 }
 

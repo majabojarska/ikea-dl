@@ -71,9 +71,28 @@ func TestAccessorType(t *testing.T) {
 		{4, gltf.AccessorVec4},
 		{5, gltf.AccessorScalar},
 	}
+
 	for _, test := range tests {
 		if got := accessorType(test.components); got != test.want {
 			t.Errorf("accessorType(%d) = %v, want %v", test.components, got, test.want)
 		}
+	}
+
+}
+
+func TestNormalizeTextureSources(t *testing.T) {
+	doc := &gltf.Document{
+		Images: []*gltf.Image{{}},
+		Textures: []*gltf.Texture{{
+			Extensions: gltf.Extensions{
+				"EXT_texture_webp": map[string]any{"source": float64(0)},
+			},
+		}},
+	}
+
+	normalizeTextureSources(doc)
+
+	if doc.Textures[0].Source == nil || *doc.Textures[0].Source != 0 {
+		t.Fatal("expected WebP extension source to populate texture source")
 	}
 }
