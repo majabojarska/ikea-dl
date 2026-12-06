@@ -1,39 +1,43 @@
 # ikea-dl
 
-## IKEA GLB downloader
+Utility for downloading artifacts from the IKEA online store. Currently supports 3D model downloads.
 
-This repository includes a clean-room Go utility for extracting the 3D model URL
-from an IKEA product page and downloading its GLB. IKEA's model URL points to a
-fully authored GLB: the mesh, PBR materials, colors, normal maps, and
-metallic/roughness maps are embedded in the file, so no separate material
-download or conversion step is required:
+## Quick start
+
+Install the latest version with Go:
 
 ```sh
-go run ./cmd/ikea-dl glb -o mittzon.glb \
-  'https://www.ikea.com/pl/pl/p/mittzon-biurko-z-regulacja-wysokosci-elektryczny-bialy-s99527569/'
+go install github.com/majabojarska/ikea-dl/cmd/ikea-dl@latest
 ```
+
+Or build and run from source:
+
+```sh
+go run ./cmd/ikea-dl --help
+```
+
+### GLB (3D models)
+
+Use the `glb` subcommand to download the 3D model for any given product page (if available).
+
+```sh
+go run ./cmd/ikea-dl glb -o gulddragare.glb \
+  'https://www.ikea.com/us/en/p/gulddragare-storage-combination-beige-with-6-doors-clear-glass-with-doors-s59612461/'
+```
+
+For CAD imports, you'll probably want an uncompressed GLB file.
+
 Use `--decompress` to decode `KHR_draco_mesh_compression` into ordinary glTF
 accessors, equivalent to the decompression performed by glTF-Transform. This
 preserves the embedded materials and textures:
 
 ```sh
-go run ./cmd/ikea-dl glb --decompress -o mittzon-uncompressed.glb URL
+go run ./cmd/ikea-dl glb --decompress -o output-uncompressed.glb [URL]
 ```
 
 The Draco binding requires a CGO toolchain.
 
-## Development
-
-Install the Git hooks from the `ikea-dl` directory:
-
-```sh
-cd ikea-dl
-LEFTHOOK_CONFIG="$PWD/lefthook.yml" lefthook install
-```
-
-The pre-commit hook formats staged Go files and runs golangci-lint.
-
-## Shell completion
+### Shell completion
 
 The Cobra-generated `completion` command supports Bash, Zsh, Fish, and
 PowerShell:
@@ -42,12 +46,27 @@ PowerShell:
 # Bash
 ikea-dl completion bash > ~/.local/share/bash-completion/completions/ikea-dl
 
-# Zsh
-ikea-dl completion zsh > "${fpath[1]}/_ikea-dl"
+# Zsh (run these once)
+mkdir -p ~/.zsh/completions
+ikea-dl completion zsh > ~/.zsh/completions/_ikea-dl
+printf '%s\n' 'fpath=(~/.zsh/completions $fpath)' >> ~/.zshrc
+printf '%s\n' 'autoload -Uz compinit && compinit' >> ~/.zshrc
+
+# Restart Zsh, or run:
+source ~/.zshrc
 
 # Fish
 ikea-dl completion fish > ~/.config/fish/completions/ikea-dl.fish
 
 # PowerShell
 ikea-dl completion powershell | Out-String | Invoke-Expression
+```
+
+## Development
+
+Install the Git hooks from the `ikea-dl` directory:
+
+```sh
+cd ikea-dl
+lefthook install
 ```
