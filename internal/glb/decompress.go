@@ -39,6 +39,9 @@ func Decompress(path string) error {
 				return errors.New("invalid Draco bufferView")
 			}
 			view := doc.BufferViews[bufferView]
+			if view == nil || view.Buffer < 0 || view.Buffer >= len(doc.Buffers) || !validRange(len(doc.Buffers[view.Buffer].Data), view.ByteOffset, view.ByteLength) {
+				return errors.New("invalid Draco bufferView range")
+			}
 			data := doc.Buffers[view.Buffer].Data[view.ByteOffset : view.ByteOffset+view.ByteLength]
 			decoded := draco.NewMesh()
 			if err := draco.NewDecoder().DecodeMesh(decoded, data); err != nil {
@@ -57,18 +60,27 @@ func Decompress(path string) error {
 				if attr == nil {
 					return fmt.Errorf("draco attribute %s (%d) not found", name, id)
 				}
+				accessorIndex, ok := primitive.Attributes[name]
+				if !ok || accessorIndex < 0 || accessorIndex >= len(doc.Accessors) {
+					return fmt.Errorf("invalid accessor for Draco attribute %s", name)
+				}
 				rawValues, dataOK := decoded.AttrData(attr, nil)
 				if !dataOK {
 					return fmt.Errorf("unsupported Draco data type for %s", name)
 				}
-				accessorIndex := primitive.Attributes[name]
 				switch values := rawValues.(type) {
 				case []float32:
-					doc.Accessors[accessorIndex] = newFloatAccessor(doc, values, int(attr.NumComponents()), name == "POSITION")
+					if err := replaceFloatAccessor(doc, accessorIndex, values, int(attr.NumComponents()), name == "POSITION"); err != nil {
+						return fmt.Errorf("attribute %s: %w", name, err)
+					}
 				case []uint8:
-					doc.Accessors[accessorIndex] = newUint8Accessor(doc, values, int(attr.NumComponents()), name == "COLOR_0")
+					if err := replaceUint8Accessor(doc, accessorIndex, values, int(attr.NumComponents()), name == "COLOR_0"); err != nil {
+						return fmt.Errorf("attribute %s: %w", name, err)
+					}
 				case []uint16:
-					doc.Accessors[accessorIndex] = newUint16Accessor(doc, values, int(attr.NumComponents()), name == "COLOR_0")
+					if err := replaceUint16Accessor(doc, accessorIndex, values, int(attr.NumComponents()), name == "COLOR_0"); err != nil {
+						return fmt.Errorf("attribute %s: %w", name, err)
+					}
 				default:
 					return fmt.Errorf("unsupported Draco data type for %s: %T", name, rawValues)
 				}
@@ -78,6 +90,9 @@ func Decompress(path string) error {
 			accessorIndex := len(doc.Accessors)
 			if primitive.Indices != nil {
 				accessorIndex = *primitive.Indices
+			}
+			if accessorIndex < 0 || accessorIndex > len(doc.Accessors) {
+				return errors.New("invalid Draco indices accessor")
 			}
 			if accessorIndex == len(doc.Accessors) {
 				doc.Accessors = append(doc.Accessors, nil)
@@ -106,7 +121,13 @@ func ApproximateColors(path string) error {
 		if imageData.BufferView == nil {
 			continue
 		}
+		if *imageData.BufferView < 0 || *imageData.BufferView >= len(doc.BufferViews) {
+			continue
+		}
 		view := doc.BufferViews[*imageData.BufferView]
+		if view == nil || view.Buffer < 0 || view.Buffer >= len(doc.Buffers) || !validRange(len(doc.Buffers[view.Buffer].Data), view.ByteOffset, view.ByteLength) {
+			continue
+		}
 		data := doc.Buffers[view.Buffer].Data[view.ByteOffset : view.ByteOffset+view.ByteLength]
 		decoded, _, err := image.Decode(bytes.NewReader(data))
 		if err != nil {
@@ -189,6 +210,7 @@ func newFloatAccessor(doc *gltf.Document, values []float32, components int, with
 		binary.LittleEndian.PutUint32(raw[:], math.Float32bits(value))
 		b.Data = append(b.Data, raw[:]...)
 	}
+
 	view := len(doc.BufferViews)
 	doc.BufferViews = append(doc.BufferViews, &gltf.BufferView{Buffer: 0, ByteOffset: offset, ByteLength: len(values) * 4, ByteStride: components * 4, Target: 34962})
 	b.ByteLength = len(b.Data)
@@ -197,6 +219,30 @@ func newFloatAccessor(doc *gltf.Document, values []float32, components int, with
 		accessor.Min, accessor.Max = bounds(values, components)
 	}
 	return accessor
+}
+
+func replaceFloatAccessor(doc *gltf.Document, index int, values []float32, components int, withBounds bool) error {
+	if components <= 0 || len(values)%components != 0 {
+		return errors.New("invalid Draco component count")
+	}
+	doc.Accessors[index] = newFloatAccessor(doc, values, components, withBounds)
+	return nil
+}
+
+func replaceUint8Accessor(doc *gltf.Document, index int, values []uint8, components int, normalized bool) error {
+	if components <= 0 || len(values)%components != 0 {
+		return errors.New("invalid Draco component count")
+	}
+	doc.Accessors[index] = newUint8Accessor(doc, values, components, normalized)
+	return nil
+}
+
+func replaceUint16Accessor(doc *gltf.Document, index int, values []uint16, components int, normalized bool) error {
+	if components <= 0 || len(values)%components != 0 {
+		return errors.New("invalid Draco component count")
+	}
+	doc.Accessors[index] = newUint16Accessor(doc, values, components, normalized)
+	return nil
 }
 
 func newUint32Accessor(doc *gltf.Document, values []uint32) *gltf.Accessor {
@@ -257,8 +303,18 @@ func align(b *gltf.Buffer) {
 }
 
 func number(value any) (int, bool) {
-	n, ok := value.(float64)
-	return int(n), ok && n == float64(int(n))
+	switch n := value.(type) {
+	case float64:
+		return int(n), n >= 0 && n == float64(int(n))
+	case int:
+		return n, n >= 0
+	default:
+		return 0, false
+	}
+}
+
+func validRange(length, offset, size int) bool {
+	return offset >= 0 && size >= 0 && offset <= length && size <= length-offset
 }
 
 func accessorType(components int) gltf.AccessorType {

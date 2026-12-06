@@ -1,12 +1,15 @@
 package ikea
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -46,13 +49,23 @@ func DownloadGLB(pageURL, output string) error {
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("download GLB: %s", resp.Status)
 	}
-	file, err := os.Create(output)
+	file, err := os.CreateTemp(filepath.Dir(output), ".ikea-dl-*.glb")
 	if err != nil {
 		return fmt.Errorf("create %s: %w", output, err)
 	}
-	defer func() { _ = file.Close() }()
+	tempPath := file.Name()
+	defer func() {
+		_ = file.Close()
+		_ = os.Remove(tempPath)
+	}()
 	if _, err := io.Copy(file, resp.Body); err != nil {
 		return fmt.Errorf("write %s: %w", output, err)
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", output, err)
+	}
+	if err := os.Rename(tempPath, output); err != nil {
+		return fmt.Errorf("replace %s: %w", output, err)
 	}
 	return nil
 }
@@ -74,27 +87,63 @@ func fetchPage(pageURL string) ([]byte, error) {
 }
 
 func modelURLFromPage(body []byte) (string, error) {
-	section := string(body)
-	start := strings.Index(section, `"@type":"3DModel"`)
-	if start < 0 {
-		return "", errors.New("product page does not contain a 3D model")
+	for index, char := range body {
+		if char != '{' && char != '[' {
+			continue
+		}
+		decoder := json.NewDecoder(bytes.NewReader(body[index:]))
+		var value any
+		if err := decoder.Decode(&value); err == nil {
+			if modelURL, ok := findModelURL(value); ok {
+				return modelURL, nil
+			}
+		}
 	}
-	section = section[start:]
-	const key = `"contentUrl":"`
-	i := strings.Index(section, key)
-	if i < 0 {
-		return "", errors.New("3D model does not contain a content URL")
+	return "", errors.New("product page does not contain a valid 3D model content URL")
+}
+
+func findModelURL(value any) (string, bool) {
+	switch value := value.(type) {
+	case map[string]any:
+		if value["@type"] == "3DModel" {
+			if modelURL, ok := findContentURL(value["contentUrl"]); ok {
+				return modelURL, true
+			}
+			if modelURL, ok := findContentURL(value["encoding"]); ok {
+				return modelURL, true
+			}
+		}
+		for _, child := range value {
+			if modelURL, ok := findModelURL(child); ok {
+				return modelURL, true
+			}
+		}
+	case []any:
+		for _, child := range value {
+			if modelURL, ok := findModelURL(child); ok {
+				return modelURL, true
+			}
+		}
 	}
-	section = section[i+len(key):]
-	j := strings.IndexByte(section, '"')
-	if j < 0 {
-		return "", errors.New("invalid 3D model content URL")
+	return "", false
+}
+
+func findContentURL(value any) (string, bool) {
+	switch value := value.(type) {
+	case string:
+		if parsed, err := url.Parse(value); err == nil && parsed.Scheme != "" && parsed.Host != "" {
+			return value, true
+		}
+	case map[string]any:
+		return findContentURL(value["contentUrl"])
+	case []any:
+		for _, child := range value {
+			if modelURL, ok := findContentURL(child); ok {
+				return modelURL, true
+			}
+		}
 	}
-	modelURL, err := url.PathUnescape(strings.ReplaceAll(section[:j], `\/`, `/`))
-	if err != nil {
-		return "", fmt.Errorf("decode model URL: %w", err)
-	}
-	return modelURL, nil
+	return "", false
 }
 
 func productName(pageURL string) (string, error) {
