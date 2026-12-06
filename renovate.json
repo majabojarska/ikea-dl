@@ -8,6 +8,11 @@
       "description": "Pin container images to digests",
       "matchDatasources": ["docker"],
       "pinDigests": true
+    },
+    {
+      "description": "Group Go dependency updates",
+      "matchManagers": ["gomod"],
+      "groupName": "Go dependencies"
     }
   ]
 }
