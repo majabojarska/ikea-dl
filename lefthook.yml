@@ -1,0 +1,10 @@
+pre-commit:
+  commands:
+    gofmt:
+      glob: "**/*.go"
+      run: gofmt -w {staged_files}
+      stage_fixed: true
+    golangci-lint:
+      run: golangci-lint run ./...
+    go-test:
+      run: go test ./...
