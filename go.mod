@@ -6,7 +6,7 @@ require (
 	github.com/qmuntal/draco-go v0.6.0
 	github.com/qmuntal/gltf v0.29.0
 	github.com/spf13/cobra v1.10.1
-	golang.org/x/image v0.41.0
+	golang.org/x/image v0.48.0
 )
 
 require (
