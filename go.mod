@@ -1,11 +1,11 @@
 module github.com/majabojarska/ikea-dl
 
-go 1.27
+go 1.27.4
 
 require (
 	github.com/qmuntal/draco-go v0.6.0
 	github.com/qmuntal/gltf v0.29.0
-	github.com/spf13/cobra v1.10.1
+	github.com/spf13/cobra v1.10.2
 	golang.org/x/image v0.48.0
 )
 
