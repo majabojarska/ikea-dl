@@ -1,14 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "dependencyDashboard": true,
   "rangeStrategy": "bump",
   "packageRules": [
-    {
-      "description": "Pin GitHub Actions to commit hashes",
-      "matchManagers": ["github-actions"],
-      "pinDigests": true
-    },
     {
       "description": "Pin container images to digests",
       "matchDatasources": ["docker"],
