@@ -2,6 +2,8 @@
 
 Utility for downloading artifacts from the IKEA online store. Currently supports 3D model downloads.
 
+![Two soyjaks excited about the downloaded IKEA furniture GLB model](./img/soyjaks.webp)
+
 ## Quick start
 
 Install the latest version with Go:
