@@ -27,6 +27,9 @@ func newGLBCommand() *cobra.Command {
 			if err := ikea.DownloadGLB(args[0], output); err != nil {
 				return err
 			}
+			if err := glb.NormalizeTextures(output); err != nil {
+				return err
+			}
 			if decompress {
 				if err := glb.Decompress(output); err != nil {
 					return err

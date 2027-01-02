@@ -72,6 +72,19 @@ func TestFetchProductWithoutModel(t *testing.T) {
 	}
 }
 
+func TestModelURLFromPageAcceptsArrayType(t *testing.T) {
+	const modelURL = "https://web-api.ikea.com/dimma/assets/1.2/59485199/1/iqp1/glb_draco/hash-model.glb"
+	body := []byte(`{"@type":["Product","3DModel"],"encoding":{"contentUrl":"` + modelURL + `"}}`)
+
+	got, err := modelURLFromPage(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != modelURL {
+		t.Fatalf("model URL = %q, want %q", got, modelURL)
+	}
+}
+
 func TestFetchProductHTTPError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)

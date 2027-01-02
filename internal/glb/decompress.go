@@ -7,13 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/png"
 	"math"
 
 	"github.com/qmuntal/draco-go/draco"
 	"github.com/qmuntal/gltf"
 	_ "golang.org/x/image/webp"
 	_ "image/jpeg"
-	_ "image/png"
 )
 
 const dracoExtension = "KHR_draco_mesh_compression"
@@ -23,6 +23,7 @@ func Decompress(path string) error {
 	if err != nil {
 		return fmt.Errorf("open GLB: %w", err)
 	}
+
 	normalizeTextureSources(doc)
 	for _, mesh := range doc.Meshes {
 		for _, primitive := range mesh.Primitives {
@@ -106,6 +107,47 @@ func Decompress(path string) error {
 	doc.ExtensionsRequired = remove(doc.ExtensionsRequired, dracoExtension)
 	if err := gltf.SaveBinary(doc, path); err != nil {
 		return fmt.Errorf("write decompressed GLB: %w", err)
+	}
+	return nil
+}
+
+func NormalizeTextures(path string) error {
+	doc, err := gltf.Open(path)
+	if err != nil {
+		return nil
+	}
+	normalizeTextureSources(doc)
+	buffer := doc.Buffers[0]
+	for _, imageData := range doc.Images {
+		if imageData.BufferView == nil || imageData.MimeType != "image/webp" {
+			continue
+		}
+		view := doc.BufferViews[*imageData.BufferView]
+		data := buffer.Data[view.ByteOffset : view.ByteOffset+view.ByteLength]
+		decoded, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			return fmt.Errorf("decode WebP texture: %w", err)
+		}
+		var encoded bytes.Buffer
+		if err := png.Encode(&encoded, decoded); err != nil {
+			return fmt.Errorf("encode PNG texture: %w", err)
+		}
+		align(buffer)
+		offset := len(buffer.Data)
+		buffer.Data = append(buffer.Data, encoded.Bytes()...)
+		buffer.ByteLength = len(buffer.Data)
+		viewIndex := len(doc.BufferViews)
+		doc.BufferViews = append(doc.BufferViews, &gltf.BufferView{Buffer: 0, ByteOffset: offset, ByteLength: encoded.Len()})
+		imageData.BufferView = &viewIndex
+		imageData.MimeType = "image/png"
+	}
+	for _, texture := range doc.Textures {
+		delete(texture.Extensions, "EXT_texture_webp")
+	}
+	doc.ExtensionsUsed = remove(doc.ExtensionsUsed, "EXT_texture_webp")
+	doc.ExtensionsRequired = remove(doc.ExtensionsRequired, "EXT_texture_webp")
+	if err := gltf.SaveBinary(doc, path); err != nil {
+		return fmt.Errorf("write normalized GLB: %w", err)
 	}
 	return nil
 }

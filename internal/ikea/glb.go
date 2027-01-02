@@ -20,6 +20,10 @@ type Product struct {
 	Variant  string
 }
 
+type roteraModel struct {
+	ModelURL string `json:"modelUrl"`
+}
+
 func FetchProduct(pageURL string) (Product, error) {
 	body, err := fetchPage(pageURL)
 	if err != nil {
@@ -27,13 +31,57 @@ func FetchProduct(pageURL string) (Product, error) {
 	}
 	modelURL, err := modelURLFromPage(body)
 	if err != nil {
-		return Product{}, err
+		modelURL, err = modelURLFromRotera(pageURL)
+		if err != nil {
+			return Product{}, err
+		}
 	}
+
 	name, err := productName(pageURL)
 	if err != nil {
 		return Product{}, err
 	}
 	return Product{ModelURL: modelURL, Name: name, Variant: productVariant(body)}, nil
+}
+
+func modelURLFromRotera(pageURL string) (string, error) {
+	parsed, err := url.Parse(pageURL)
+	if err != nil {
+		return "", fmt.Errorf("parse product URL: %w", err)
+	}
+	match := regexp.MustCompile(`-s([0-9]{8})/?$`).FindStringSubmatch(strings.TrimRight(parsed.Path, "/"))
+	if len(match) != 2 {
+		return "", errors.New("product page does not contain a valid 3D model content URL")
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(parts) < 2 {
+		return "", errors.New("product page does not contain a valid 3D model content URL")
+	}
+	endpoint := "https://web-api.ikea.com/" + parts[0] + "/" + parts[1] + "/rotera/data/model/" + match[1] + "/"
+	request, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", fmt.Errorf("create 3D model metadata request: %w", err)
+	}
+	request.Header.Set("Accept", "application/json;version=2")
+	request.Header.Set("x-client-id", "4863e7d2-1428-4324-890b-ae5dede24fc6")
+	resp, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("fetch 3D model metadata: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode/100 != 2 {
+		return "", errors.New("product page does not contain a valid 3D model content URL")
+	}
+	var model roteraModel
+	if err := json.NewDecoder(resp.Body).Decode(&model); err != nil || !isHTTPURL(model.ModelURL) {
+		return "", errors.New("product page does not contain a valid 3D model content URL")
+	}
+	return model.ModelURL, nil
+}
+
+func isHTTPURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
 
 func DownloadGLB(pageURL, output string) error {
@@ -105,7 +153,7 @@ func modelURLFromPage(body []byte) (string, error) {
 func findModelURL(value any) (string, bool) {
 	switch value := value.(type) {
 	case map[string]any:
-		if value["@type"] == "3DModel" {
+		if is3DModelType(value["@type"]) {
 			if modelURL, ok := findContentURL(value["contentUrl"]); ok {
 				return modelURL, true
 			}
@@ -126,6 +174,20 @@ func findModelURL(value any) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func is3DModelType(value any) bool {
+	switch value := value.(type) {
+	case string:
+		return value == "3DModel"
+	case []any:
+		for _, item := range value {
+			if is3DModelType(item) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func findContentURL(value any) (string, bool) {
